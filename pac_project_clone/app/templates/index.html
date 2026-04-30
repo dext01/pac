@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ForecastAI — Прогноз спроса</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --blue: #0f3460; --blue-light: #1a6eb5; --red: #e94560;
+      --bg: #f0f2f8; --card: #fff; --border: #e0e6f0;
+      --text: #1a1a2e; --muted: #6b7280; --success: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #0a0f2e 0%, #0f3460 60%, #1a5ca8 100%);
+      color: #fff; padding: 20px 32px;
+      display: flex; align-items: center; gap: 16px;
+      box-shadow: 0 3px 16px rgba(0,0,0,.35);
+    }
+    .logo { font-size: 1.8rem; font-weight: 800; letter-spacing: -1px; }
+    .logo span { color: #60a5fa; }
+    header p { font-size: 0.82rem; opacity: .7; margin-top: 2px; }
+    .header-badge {
+      margin-left: auto; background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.2); border-radius: 20px;
+      padding: 5px 14px; font-size: .78rem; white-space: nowrap;
+    }
+
+    /* ── Layout ── */
+    .container { max-width: 1180px; margin: 28px auto; padding: 0 20px; }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 0; }
+    .tab-btn {
+      padding: 10px 22px; border: none; background: transparent;
+      font-size: .9rem; font-weight: 600; cursor: pointer; color: var(--muted);
+      border-bottom: 3px solid transparent; margin-bottom: -2px;
+      transition: all .2s; border-radius: 6px 6px 0 0;
+    }
+    .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); background: rgba(15,52,96,.06); }
+    .tab-btn:hover:not(.active) { color: var(--text); background: rgba(0,0,0,.04); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* ── Cards ── */
+    .card { background: var(--card); border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.07); padding: 22px 24px; margin-bottom: 20px; }
+    .card-title { font-size: 1rem; font-weight: 700; color: var(--blue); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .card-title::before { content: ''; width: 4px; height: 18px; background: var(--blue); border-radius: 2px; }
+
+    /* ── Controls ── */
+    .controls { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
+    .ctrl { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: .82rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+    select {
+      padding: 9px 14px; border: 1.5px solid var(--border); border-radius: 8px;
+      font-size: .92rem; background: #f8faff; cursor: pointer; min-width: 200px;
+      transition: border-color .15s;
+    }
+    select:focus { outline: none; border-color: var(--blue-light); }
+    .range-wrap { display: flex; align-items: center; gap: 10px; }
+    input[type=range] { width: 160px; accent-color: var(--blue); cursor: pointer; }
+    .range-val { font-size: .95rem; font-weight: 700; color: var(--blue); min-width: 60px; }
+
+    .btn {
+      padding: 10px 26px; border: none; border-radius: 8px; font-size: .92rem;
+      font-weight: 700; cursor: pointer; transition: all .18s;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--blue), var(--blue-light)); color: #fff; }
+    .btn-primary:hover { opacity: .88; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15,52,96,.3); }
+    .btn-primary:disabled { opacity: .45; transform: none; box-shadow: none; cursor: default; }
+    .btn-outline { background: transparent; border: 1.5px solid var(--blue); color: var(--blue); }
+    .btn-outline:hover { background: var(--blue); color: #fff; }
+    .btn-sm { padding: 6px 16px; font-size: .82rem; }
+
+    /* ── Stat cards ── */
+    .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat-card {
+      background: linear-gradient(135deg, #f0f5ff, #e8eeff);
+      border-radius: 12px; padding: 16px 18px;
+      border-left: 4px solid var(--blue);
+    }
+    .stat-card.green { background: linear-gradient(135deg, #ecfdf5, #d1fae5); border-left-color: var(--success); }
+    .stat-card.red { background: linear-gradient(135deg, #fff1f2, #ffe4e6); border-left-color: var(--red); }
+    .stat-label { font-size: .73rem; font-weight: 700; text-transform: uppercase; color: var(--muted); letter-spacing: .5px; }
+    .stat-val { font-size: 1.4rem; font-weight: 800; color: var(--text); margin-top: 4px; }
+    .stat-sub { font-size: .75rem; color: var(--muted); margin-top: 2px; }
+
+    /* ── Chart ── */
+    .chart-wrap { position: relative; height: 360px; }
+
+    /* ── Spinner ── */
+    .spinner-overlay {
+      position: absolute; inset: 0; background: rgba(255,255,255,.8);
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 14px; z-index: 10; display: none;
+    }
+    .spinner {
+      width: 40px; height: 40px; border: 4px solid var(--border);
+      border-top-color: var(--blue); border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .chart-container { position: relative; }
+
+    /* ── Status ── */
+    .status { font-size: .83rem; padding: 7px 14px; border-radius: 8px; display: inline-block; margin-top: 10px; }
+    .status.info { background: #eff6ff; color: #1d4ed8; }
+    .status.ok { background: #ecfdf5; color: #065f46; }
+    .status.error { background: #fef2f2; color: #991b1b; }
+    .status.loading { background: #fefce8; color: #713f12; }
+
+    /* ── Prediction table ── */
+    .table-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    thead th { background: var(--blue); color: #fff; padding: 9px 12px; text-align: left; font-weight: 600; }
+    thead th:first-child { border-radius: 8px 0 0 0; }
+    thead th:last-child { border-radius: 0 8px 0 0; }
+    tbody tr:nth-child(even) { background: #f8faff; }
+    tbody tr:hover { background: #eef3ff; }
+    tbody td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    .td-date { color: var(--muted); font-family: monospace; }
+    .td-forecast { font-weight: 700; color: var(--blue); }
+    .td-ci { color: var(--muted); font-size: .8rem; }
+
+    /* ── Metrics grid ── */
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .metric-card {
+      background: #f8faff; border: 1.5px solid var(--border);
+      border-radius: 12px; padding: 16px 20px;
+    }
+    .metric-cat { font-size: .78rem; font-weight: 800; color: var(--blue); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
+    .metric-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border); }
+    .metric-row:last-child { border-bottom: none; }
+    .metric-name { font-size: .83rem; color: var(--muted); }
+    .metric-val { font-size: .83rem; font-weight: 700; color: var(--text); }
+
+    /* ── About ── */
+    .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 640px) { .about-grid { grid-template-columns: 1fr; } }
+    .about-section h3 { font-size: .95rem; font-weight: 700; color: var(--blue); margin-bottom: 10px; }
+    .about-section p, .about-section li { font-size: .88rem; color: #374151; line-height: 1.6; }
+    .about-section ul { padding-left: 18px; }
+    .pipeline-step {
+      display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px;
+    }
+    .step-num {
+      min-width: 26px; height: 26px; border-radius: 50%;
+      background: var(--blue); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .78rem; font-weight: 700;
+    }
+    .step-text { font-size: .88rem; color: #374151; padding-top: 3px; }
+    .badge {
+      display: inline-block; padding: 3px 10px; border-radius: 20px;
+      font-size: .75rem; font-weight: 600; margin: 3px;
+      background: #e0e7ff; color: var(--blue);
+    }
+
+    footer { text-align: center; padding: 28px; color: var(--muted); font-size: .8rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Forecast<span>AI</span></div>
+    <p>Нейросетевая модель прогнозирования спроса · Superstore 2015–2018</p>
+  </div>
+  <div class="header-badge">LSTM · MC Dropout · Группа 24943</div>
+</header>
+
+<div class="container">
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="forecast">Прогноз</button>
+    <button class="tab-btn" data-tab="evaluation">Оценка модели</button>
+    <button class="tab-btn" data-tab="learning">Кривые обучения</button>
+    <button class="tab-btn" data-tab="about">О проекте</button>
+  </div>
+
+  <!-- ═══════════════ TAB 1: FORECAST ═══════════════ -->
+  <div class="tab-pane active" id="tab-forecast">
+
+    <!-- Controls -->
+    <div class="card">
+      <div class="card-title">Параметры прогноза</div>
+      <div class="controls">
+        <div class="ctrl">
+          <label>Категория товаров</label>
+          <select id="cat-select">
+            {% if categories %}
+              {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            {% else %}
+              <option value="">Модели не обучены</option>
+            {% endif %}
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>Горизонт прогноза</label>
+          <div class="range-wrap">
+            <input type="range" id="horizon-range" min="1" max="52" value="12" step="1">
+            <span class="range-val"><span id="horizon-val">12</span> нед.</span>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>&nbsp;</label>
+          <button class="btn btn-primary" id="forecast-btn" {% if not categories %}disabled{% endif %}>
+            Построить прогноз
+          </button>
+        </div>
+      </div>
+      <div id="forecast-status"></div>
+    </div>
+
+    <!-- Stats row -->
+    <div class="stats-row" id="stats-row" style="display:none">
+      <div class="stat-card">
+        <div class="stat-label">Средний прогноз</div>
+        <div class="stat-val" id="stat-avg">—</div>
+        <div class="stat-sub">$ в неделю</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-label">Макс. прогноз</div>
+        <div class="stat-val" id="stat-max">—</div>
+        <div class="stat-sub">$ за одну неделю</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Итого за период</div>
+        <div class="stat-val" id="stat-total">—</div>
+        <div class="stat-sub">$ суммарно</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Горизонт</div>
+        <div class="stat-val" id="stat-horizon">—</div>
+        <div class="stat-sub">недель вперёд</div>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="card">
+      <div class="card-title">График продаж и прогноза</div>
+      <div class="chart-container">
+        <div class="spinner-overlay" id="chart-spinner"><div class="spinner"></div></div>
+        <div class="chart-wrap">
+          <canvas id="forecastChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prediction table -->
+    <div class="card" id="pred-table-card" style="display:none">
+      <div class="table-header">
+        <div class="card-title" style="margin-bottom:0">Таблица прогноза</div>
+        <button class="btn btn-outline btn-sm" id="download-btn">Скачать CSV</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table id="pred-table">
+          <thead>
+            <tr>
+              <th>Неделя (дата)</th>
+              <th>Прогноз ($)</th>
+              <th>Нижняя граница (80%)</th>
+              <th>Верхняя граница (80%)</th>
+            </tr>
+          </thead>
+          <tbody id="pred-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /tab-forecast -->
+
+  <!-- ═══════════════ TAB 2: EVALUATION ═══════════════ -->
+  <div class="tab-pane" id="tab-evaluation">
+    <div class="card">
+      <div class="card-title">Оценка модели на тестовой выборке</div>
+      <div class="controls">
+        <div class="ctrl">
+          <label>Категория</label>
+          <select id="eval-cat-select">
+            {% for cat in categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>&nbsp;</label>
+          <button class="btn btn-primary" id="eval-btn">Загрузить оценку</button>
+        </div>
+      </div>
+      <div id="eval-status" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Факт vs Прогноз (тестовый период)</div>
+      <div class="chart-wrap"><canvas id="evalChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Метрики качества (валидационная выборка)</div>
+      <div class="metrics-grid">
+        {% if metrics %}
+          {% for cat, m in metrics.items() %}
+          <div class="metric-card">
+            <div class="metric-cat">{{ cat }}</div>
+            <div class="metric-row"><span class="metric-name">MAE</span><span class="metric-val">${{ m.MAE }}</span></div>
+            <div class="metric-row"><span class="metric-name">RMSE</span><span class="metric-val">${{ m.RMSE }}</span></div>
+            <div class="metric-row"><span class="metric-name">MAPE</span><span class="metric-val">{{ m['MAPE_%'] }}%</span></div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p style="color:var(--muted)">Запустите обучение: <code>python model/train.py</code></p>
+        {% endif %}
+      </div>
+    </div>
+  </div><!-- /tab-evaluation -->
+
+  <!-- ═══════════════ TAB 3: LEARNING CURVES ═══════════════ -->
+  <div class="tab-pane" id="tab-learning">
+    <div class="card">
+      <div class="card-title">Кривые обучения</div>
+      <div class="controls">
+        <div class="ctrl">
+          <label>Категория</label>
+          <select id="lc-cat-select">
+            {% for cat in categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>&nbsp;</label>
+          <button class="btn btn-primary" id="lc-btn">Показать</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Train Loss vs Val Loss</div>
+      <div class="chart-wrap"><canvas id="lcChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ TAB 4: ABOUT ═══════════════ -->
+  <div class="tab-pane" id="tab-about">
+    <div class="card">
+      <div class="card-title">О проекте</div>
+      <div class="about-grid">
+        <div class="about-section">
+          <h3>Задача</h3>
+          <p>Прогнозирование недельного спроса на товары ритейлера по категориям. Входные данные — реальные транзакции Superstore (США, 2015–2018, 9 800 заказов). Модель предсказывает суммарные продажи по категории на горизонт 1–52 недели.</p>
+        </div>
+        <div class="about-section">
+          <h3>Команда (гр. 24943)</h3>
+          <ul>
+            <li><strong>Сеньков</strong> — архитектура сервиса, Flask API, веб-интерфейс</li>
+            <li><strong>Солодкин</strong> — EDA, LSTM-модель, обучение, оценка качества</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Пайплайн</div>
+      <div class="pipeline-step"><div class="step-num">1</div><div class="step-text"><strong>Данные:</strong> CSV с 9 800 транзакций → агрегация по неделям и категориям → 209 недель × 3 категории</div></div>
+      <div class="pipeline-step"><div class="step-num">2</div><div class="step-text"><strong>Признаки:</strong> продажи (MinMaxScaler) + sin/cos кодирование недели и месяца + нормализованный тренд → 6 признаков</div></div>
+      <div class="pipeline-step"><div class="step-num">3</div><div class="step-text"><strong>Модель:</strong> LSTM (2 слоя, hidden=128) → FC-голова → прямой прогноз 12 недель. Обучение: AdamW + CosineAnnealing + HuberLoss + early stopping</div></div>
+      <div class="pipeline-step"><div class="step-num">4</div><div class="step-text"><strong>Неопределённость:</strong> MC Dropout (30 прогонов с включённым dropout) → 80% доверительный интервал</div></div>
+      <div class="pipeline-step"><div class="step-num">5</div><div class="step-text"><strong>Длинный горизонт:</strong> итеративное прогнозирование — чейнинг модели до 52 недель</div></div>
+      <div class="pipeline-step"><div class="step-num">6</div><div class="step-text"><strong>API:</strong> Flask REST + кэширование моделей в памяти → интерактивный веб-интерфейс</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Технологии</div>
+      <p>
+        <span class="badge">Python 3.11</span>
+        <span class="badge">PyTorch 2.x</span>
+        <span class="badge">Pandas</span>
+        <span class="badge">NumPy</span>
+        <span class="badge">Scikit-learn</span>
+        <span class="badge">Flask</span>
+        <span class="badge">Chart.js 4</span>
+        <span class="badge">Joblib</span>
+        <span class="badge">Jupyter</span>
+      </p>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<footer>ForecastAI · Проект 8 · Группа 24943 · Сеньков &amp; Солодкин</footer>
+
+<script>
+// ── Tab navigation ─────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ── Horizon slider ─────────────────────────────────────────────────────────
+document.getElementById('horizon-range').addEventListener('input', function() {
+  document.getElementById('horizon-val').textContent = this.value;
+});
+
+// ── Forecast chart ─────────────────────────────────────────────────────────
+let forecastChart = null;
+let lastForecastData = null;
+
+function setStatus(id, msg, type) {
+  document.getElementById(id).innerHTML = `<span class="status ${type}">${msg}</span>`;
+}
+
+document.getElementById('forecast-btn').addEventListener('click', loadForecast);
+
+async function loadForecast() {
+  const cat = document.getElementById('cat-select').value;
+  const horizon = document.getElementById('horizon-range').value;
+  if (!cat) return;
+
+  document.getElementById('chart-spinner').style.display = 'flex';
+  document.getElementById('forecast-btn').disabled = true;
+  setStatus('forecast-status', 'Строю прогноз (MC Dropout, 30 итераций)…', 'loading');
+
+  try {
+    const res = await fetch(`/api/forecast?category=${encodeURIComponent(cat)}&horizon=${horizon}`);
+    const data = await res.json();
+    if (data.error) { setStatus('forecast-status', 'Ошибка: ' + data.error, 'error'); return; }
+
+    lastForecastData = data;
+    renderForecastChart(data);
+    renderForecastTable(data);
+    updateStats(data);
+    setStatus('forecast-status', `Прогноз для «${cat}» на ${data.horizon} недель готов`, 'ok');
+  } catch(e) {
+    setStatus('forecast-status', 'Ошибка сети: ' + e.message, 'error');
+  } finally {
+    document.getElementById('chart-spinner').style.display = 'none';
+    document.getElementById('forecast-btn').disabled = false;
+  }
+}
+
+function updateStats(data) {
+  const vals = data.predicted;
+  const avg = (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(0);
+  const mx = Math.max(...vals).toFixed(0);
+  const total = vals.reduce((a,b)=>a+b,0).toFixed(0);
+  document.getElementById('stat-avg').textContent = '$' + Number(avg).toLocaleString('ru');
+  document.getElementById('stat-max').textContent = '$' + Number(mx).toLocaleString('ru');
+  document.getElementById('stat-total').textContent = '$' + Number(total).toLocaleString('ru');
+  document.getElementById('stat-horizon').textContent = data.horizon;
+  document.getElementById('stats-row').style.display = 'grid';
+}
+
+function renderForecastChart(data) {
+  const labels = [...data.history_dates, ...data.dates];
+  const histLen = data.history_dates.length;
+  const histData  = [...data.history_sales, ...Array(data.dates.length).fill(null)];
+  const meanData  = [...Array(histLen).fill(null), ...data.predicted];
+  const upperData = [...Array(histLen).fill(null), ...data.upper_80];
+  const lowerData = [...Array(histLen).fill(null), ...data.lower_80];
+
+  const ctx = document.getElementById('forecastChart').getContext('2d');
+  if (forecastChart) forecastChart.destroy();
+  forecastChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'Факт (последние 24 нед.)', data: histData,
+        borderColor: '#0f3460', backgroundColor: 'rgba(15,52,96,.08)',
+        fill: true, tension: .35, pointRadius: 2, borderWidth: 2.5 },
+      { label: 'Верхняя граница 80%', data: upperData,
+        borderColor: 'transparent', backgroundColor: 'rgba(233,69,96,.15)',
+        fill: '+1', tension: .4, pointRadius: 0, borderWidth: 0 },
+      { label: 'Нижняя граница 80%', data: lowerData,
+        borderColor: 'rgba(233,69,96,.4)', backgroundColor: 'transparent',
+        fill: false, tension: .4, pointRadius: 0, borderWidth: 1, borderDash: [4,3] },
+      { label: 'Прогноз LSTM (среднее)', data: meanData,
+        borderColor: '#e94560', backgroundColor: 'rgba(233,69,96,.08)',
+        fill: false, tension: .4, pointRadius: 3.5, borderWidth: 2.5, borderDash: [6,3] },
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'top' },
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: $${c.parsed.y?.toFixed(0) ?? '—'}` } }
+      },
+      scales: {
+        x: { ticks: { maxTicksLimit: 14, maxRotation: 30 }, grid: { color: '#f0f0f4' } },
+        y: { title: { display: true, text: 'Продажи в неделю ($)' }, grid: { color: '#f0f0f4' } }
+      }
+    }
+  });
+}
+
+function renderForecastTable(data) {
+  const tbody = document.getElementById('pred-tbody');
+  tbody.innerHTML = '';
+  data.dates.forEach((d, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="td-date">${d}</td>
+      <td class="td-forecast">$${data.predicted[i].toLocaleString('ru')}</td>
+      <td class="td-ci">$${data.lower_80[i].toLocaleString('ru')}</td>
+      <td class="td-ci">$${data.upper_80[i].toLocaleString('ru')}</td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('pred-table-card').style.display = 'block';
+}
+
+document.getElementById('download-btn').addEventListener('click', () => {
+  if (!lastForecastData) return;
+  const d = lastForecastData;
+  const rows = ['Дата,Прогноз ($),Нижняя граница 80% ($),Верхняя граница 80% ($)'];
+  d.dates.forEach((dt, i) => rows.push(`${dt},${d.predicted[i]},${d.lower_80[i]},${d.upper_80[i]}`));
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `forecast_${d.category.replace(/ /g,'_')}_${d.horizon}w.csv`;
+  a.click();
+});
+
+// ── Evaluation chart ────────────────────────────────────────────────────────
+let evalChart = null;
+document.getElementById('eval-btn').addEventListener('click', async () => {
+  const cat = document.getElementById('eval-cat-select').value;
+  setStatus('eval-status', 'Загружаю данные теста…', 'loading');
+  try {
+    const res = await fetch(`/api/test_evaluation?category=${encodeURIComponent(cat)}`);
+    const data = await res.json();
+    if (data.error) { setStatus('eval-status', 'Ошибка: ' + data.error, 'error'); return; }
+    renderEvalChart(data, cat);
+    setStatus('eval-status', `Тестовая выборка: ${data.dates.length} недель`, 'ok');
+  } catch(e) {
+    setStatus('eval-status', 'Ошибка: ' + e.message, 'error');
+  }
+});
+
+function renderEvalChart(data, cat) {
+  const ctx = document.getElementById('evalChart').getContext('2d');
+  if (evalChart) evalChart.destroy();
+  evalChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: data.dates, datasets: [
+      { label: 'Факт', data: data.actual,
+        borderColor: '#0f3460', backgroundColor: 'rgba(15,52,96,.08)',
+        fill: true, tension: .3, pointRadius: 3, borderWidth: 2.5 },
+      { label: 'Прогноз модели', data: data.predicted,
+        borderColor: '#e94560', backgroundColor: 'transparent',
+        fill: false, tension: .3, pointRadius: 3, borderWidth: 2.5, borderDash: [5,3] },
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        title: { display: true, text: `${cat} — тестовый период`, font: { size: 13 } },
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: $${c.parsed.y?.toFixed(0) ?? '—'}` } }
+      },
+      scales: {
+        x: { ticks: { maxTicksLimit: 12, maxRotation: 30 } },
+        y: { title: { display: true, text: '$ в неделю' } }
+      }
+    }
+  });
+}
+
+// ── Learning curves ─────────────────────────────────────────────────────────
+let lcChart = null;
+document.getElementById('lc-btn').addEventListener('click', async () => {
+  const cat = document.getElementById('lc-cat-select').value;
+  const res = await fetch(`/api/training_history?category=${encodeURIComponent(cat)}`);
+  const data = await res.json();
+  if (!data.train_loss) return;
+  const ctx = document.getElementById('lcChart').getContext('2d');
+  if (lcChart) lcChart.destroy();
+  const epochs = data.train_loss.map((_, i) => i + 1);
+  lcChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: epochs, datasets: [
+      { label: 'Train Loss', data: data.train_loss,
+        borderColor: '#0f3460', fill: false, tension: .3, pointRadius: 0, borderWidth: 2 },
+      { label: 'Val Loss', data: data.val_loss,
+        borderColor: '#e94560', fill: false, tension: .3, pointRadius: 0, borderWidth: 2 },
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { title: { display: true, text: `${cat} — кривые обучения`, font: { size: 13 } } },
+      scales: {
+        x: { title: { display: true, text: 'Эпоха' } },
+        y: { title: { display: true, text: 'Huber Loss' } }
+      }
+    }
+  });
+});
+
+// Auto-load on start
+window.addEventListener('load', () => {
+  if (document.getElementById('cat-select').value) loadForecast();
+});
+</script>
+</body>
+</html>

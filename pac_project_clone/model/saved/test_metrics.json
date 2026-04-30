@@ -1,0 +1,92 @@
+{
+  "Furniture": {
+    "LSTM_ensemble": {
+      "MAE": 2336.68,
+      "RMSE": 3194.57,
+      "MAPE_%": 60.88,
+      "SMAPE_%": 56.16,
+      "R2": -0.2453
+    },
+    "seasonal_naive": {
+      "MAE": 2454.96,
+      "RMSE": 3082.72,
+      "MAPE_%": 67.97,
+      "SMAPE_%": 61.57,
+      "R2": -0.1596
+    },
+    "moving_average": {
+      "MAE": 3690.35,
+      "RMSE": 4639.52,
+      "MAPE_%": 71.71,
+      "SMAPE_%": 108.38,
+      "R2": -1.6266
+    },
+    "trend_linear": {
+      "MAE": 4667.04,
+      "RMSE": 5522.52,
+      "MAPE_%": 94.76,
+      "SMAPE_%": 184.99,
+      "R2": -2.7215
+    }
+  },
+  "Office Supplies": {
+    "LSTM_ensemble": {
+      "MAE": 2875.75,
+      "RMSE": 3790.38,
+      "MAPE_%": 51.3,
+      "SMAPE_%": 71.13,
+      "R2": -0.6625
+    },
+    "seasonal_naive": {
+      "MAE": 2837.49,
+      "RMSE": 3749.77,
+      "MAPE_%": 72.57,
+      "SMAPE_%": 67.55,
+      "R2": -0.6271
+    },
+    "moving_average": {
+      "MAE": 2721.12,
+      "RMSE": 3726.46,
+      "MAPE_%": 48.2,
+      "SMAPE_%": 59.07,
+      "R2": -0.6069
+    },
+    "trend_linear": {
+      "MAE": 3329.11,
+      "RMSE": 4577.33,
+      "MAPE_%": 56.68,
+      "SMAPE_%": 82.07,
+      "R2": -1.4245
+    }
+  },
+  "Technology": {
+    "LSTM_ensemble": {
+      "MAE": 3276.05,
+      "RMSE": 4979.92,
+      "MAPE_%": 67.31,
+      "SMAPE_%": 58.74,
+      "R2": -0.2341
+    },
+    "seasonal_naive": {
+      "MAE": 4750.19,
+      "RMSE": 6457.05,
+      "MAPE_%": 157.18,
+      "SMAPE_%": 84.8,
+      "R2": -1.0747
+    },
+    "moving_average": {
+      "MAE": 3561.01,
+      "RMSE": 5419.33,
+      "MAPE_%": 63.58,
+      "SMAPE_%": 65.88,
+      "R2": -0.4615
+    },
+    "trend_linear": {
+      "MAE": 5561.9,
+      "RMSE": 7113.34,
+      "MAPE_%": 94.73,
+      "SMAPE_%": 173.55,
+      "R2": -1.5179
+    }
+  }
+}

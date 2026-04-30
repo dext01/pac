@@ -1,0 +1,1 @@
+{"input_size": 7, "hidden_size": 96, "num_layers": 2, "dropout": 0.25, "forecast_horizon": 12, "seq_len": 26, "bidirectional": true, "seeds": [42, 7, 2024], "log_transform": true}

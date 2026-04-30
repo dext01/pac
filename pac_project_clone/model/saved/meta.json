@@ -1,0 +1,26 @@
+{
+  "Furniture": {
+    "last_date": "2018-12-24",
+    "first_date": "2014-12-29",
+    "n_weeks": 209,
+    "total_sales": 728658.58,
+    "avg_weekly": 3486.4,
+    "max_weekly": 16791.93
+  },
+  "Office Supplies": {
+    "last_date": "2018-12-24",
+    "first_date": "2014-12-29",
+    "n_weeks": 209,
+    "total_sales": 705422.33,
+    "avg_weekly": 3375.23,
+    "max_weekly": 13601.26
+  },
+  "Technology": {
+    "last_date": "2018-12-24",
+    "first_date": "2014-12-29",
+    "n_weeks": 209,
+    "total_sales": 827455.87,
+    "avg_weekly": 3959.12,
+    "max_weekly": 29205.81
+  }
+}
